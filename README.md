@@ -28,3 +28,8 @@ npm.cmd run build
 npm.cmd test
 npm.cmd run validate:manifest
 ```
+
+## Live Links
+- **GitHub Repository:** https://github.com/cocvn157/batchshield-codegeist-2026
+- **Live Standalone App (GitHub Pages):** https://cocvn157.github.io/batchshield-codegeist-2026/
+- **HD Demo Video (Direct CDN):** https://cdn.jsdelivr.net/gh/cocvn157/batchshield-codegeist-2026@596a1fb9079492377bd299feec100a200df6a278/batchshield-qa-demo.mp4

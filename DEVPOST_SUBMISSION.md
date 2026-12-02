@@ -43,3 +43,8 @@ forge install -e development --site <your-dev-site>.atlassian.net --product conf
 ## Standalone Demo Verification
 
 When opened outside a Jira Forge iframe (or on GitHub Pages using `static/dist/`), BatchShield QA automatically boots its deterministic TypeScript engine with 4 industry fixtures (`LOT-MED-409`, `LOT-PHM-218`, `LOT-AUTO-771`, `LOT-MED-512`) so judges can evaluate every gate, lineage graph, What-If toggle, MCP trace, and tamper drill without setup friction.
+
+## Links
+- **GitHub Repository:** https://github.com/cocvn157/batchshield-codegeist-2026
+- **Live Interactive Demo (GitHub Pages):** https://cocvn157.github.io/batchshield-codegeist-2026/
+- **HD Demo Video (Direct CDN):** https://cdn.jsdelivr.net/gh/cocvn157/batchshield-codegeist-2026@596a1fb9079492377bd299feec100a200df6a278/batchshield-qa-demo.mp4
