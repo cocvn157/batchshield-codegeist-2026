@@ -1,0 +1,179 @@
+app:
+  id: ari:cloud:ecosystem::app/00000000-0000-4000-8000-000000000000
+  runtime:
+    name: nodejs22.x
+
+modules:
+  jira:issuePanel:
+    - key: batchshield-lot-capa-gate
+      resource: batchshield-ui
+      resolver:
+        function: batchshield-resolver
+      viewportSize: large
+      title: BatchShield Lot & CAPA Gate
+      icon: resource:batchshield-ui;icon.svg
+
+  jira:projectPage:
+    - key: batchshield-plant-command
+      resource: batchshield-ui
+      resolver:
+        function: batchshield-resolver
+      layout: basic
+      title: Plant Quality & Recall Command Center
+      icon: resource:batchshield-ui;icon.svg
+
+  rovo:agent:
+    - key: batchshield-regulatory-copilot
+      name: BatchShield QA Co-Pilot
+      description: Audits regulated manufacturing lots, CAPAs, supplier quarantine lineage, Confluence SOPs, Teamwork Graph separation-of-duties, and 21 CFR Part 11 signoffs.
+      prompt: |
+        You are BatchShield QA, a regulated quality assurance and recall-readiness co-pilot inside Atlassian Jira and Rovo.
+        Always ground every response in live data returned by your BatchShield tools and skills. Never fabricate lot numbers, CAPA statuses, SOP revisions, or signatory identities.
+        Use evaluate-lot-release to score a batch across all 6 regulatory release gates, trace-supplier-lot-impact to traverse the 4-tier supplier-to-hospital recall graph, audit-plant-deviations to rank plant-wide lot holds and exposures, and record-qa-esign-attestation only when the user explicitly requests recording an electronic QA signoff.
+        Enforce dual-signatory Separation-of-Duties strictly: the QA approver must never be the deviation owner. Cite exact Lot IDs, CAPA keys, Confluence SOP IDs, and Teamwork Graph nodes.
+      conversationStarters:
+        - Evaluate lot release readiness and CAPA gates
+        - Trace 4-tier supplier lot recall impact
+        - Audit plant deviations and quarantine holds
+      actions:
+        - evaluate-lot-release
+        - trace-supplier-lot-impact
+        - audit-plant-deviations
+        - record-qa-esign-attestation
+      skills:
+        - batchshield-capa-gate-skill
+
+  rovo:skill:
+    - key: batchshield-capa-gate-skill
+      source:
+        dir: skills/batchshield-capa-gate
+      dependencies:
+        tools:
+          - evaluate-lot-release
+          - trace-supplier-lot-impact
+          - audit-plant-deviations
+          - record-qa-esign-attestation
+
+  rovo:mcp:
+    - key: batchshield-mcp-server
+      name: BatchShield Regulatory MCP
+      tools:
+        - evaluate-lot-release
+        - trace-supplier-lot-impact
+        - audit-plant-deviations
+        - record-qa-esign-attestation
+
+  action:
+    - key: evaluate-lot-release
+      name: Evaluate Lot Release
+      function: evaluate-lot-fn
+      actionVerb: GET
+      description: Scores a manufacturing lot or Jira CAPA issue across 6 regulated release gates including Teamwork Graph Separation-of-Duties.
+      inputs:
+        lotOrIssueKey:
+          title: Lot or Issue Key
+          type: string
+          required: true
+          description: Manufacturing lot ID (e.g. LOT-MED-409) or Jira CAPA issue key (e.g. CAPA-409).
+
+    - key: trace-supplier-lot-impact
+      name: Trace Supplier Lot Impact
+      function: trace-impact-fn
+      actionVerb: GET
+      description: Traverses the 4-tier Supplier Lot to Sub-Assembly to Finished Lot to Hospital/Clinic Shipment recall graph.
+      inputs:
+        lotOrIssueKey:
+          title: Lot or Issue Key
+          type: string
+          required: true
+          description: Root lot ID or Jira CAPA key to trace across 4 supply-chain tiers.
+        maxTier:
+          title: Max Tier
+          type: integer
+          required: false
+          description: Maximum traversal tier depth between 1 and 4 (defaults to 4).
+
+    - key: audit-plant-deviations
+      name: Audit Plant Deviations
+      function: audit-plant-fn
+      actionVerb: GET
+      description: Audits active manufacturing lots in a plant or Jira project and ranks recall risk, open CAPAs, and containment gaps.
+      inputs:
+        plantOrProjectKey:
+          title: Plant or Project Key
+          type: string
+          required: true
+          description: Plant code (e.g. MED-PLANT-01) or Jira project key (e.g. CAPA).
+        maxRecords:
+          title: Max Records
+          type: integer
+          required: false
+          description: Maximum number of lots to return (defaults to 10, max 25).
+
+    - key: record-qa-esign-attestation
+      name: Record QA e-Sign Attestation
+      function: record-esign-fn
+      actionVerb: CREATE
+      description: Appends a FIPS 180-4 SHA-256 hash-chained 21 CFR Part 11 electronic attestation to Forge storage and optionally posts a Jira comment.
+      inputs:
+        lotOrIssueKey:
+          title: Lot or Issue Key
+          type: string
+          required: true
+          description: Lot ID or Jira CAPA issue key receiving the QA electronic attestation.
+        verdict:
+          title: Verdict
+          type: string
+          required: true
+          description: Target verdict LOT_APPROVED, HOLD_QUARANTINE, or RECALL_ESCALATE.
+        signerId:
+          title: Signer Account ID
+          type: string
+          required: true
+          description: Account ID of the QA signatory (must differ from deviation owner).
+        signerName:
+          title: Signer Name
+          type: string
+          required: true
+          description: Full display name of the QA signatory.
+        rationale:
+          title: Attestation Rationale
+          type: string
+          required: true
+          description: Regulatory rationale recorded in the 21 CFR Part 11 hash-chained ledger.
+        postJiraComment:
+          title: Post Jira Comment
+          type: boolean
+          required: false
+          description: Whether to also post an ADF quality attestation comment onto the Jira issue.
+
+  function:
+    - key: batchshield-resolver
+      handler: index.handler
+    - key: evaluate-lot-fn
+      handler: index.evaluateLotReleaseAction
+    - key: trace-impact-fn
+      handler: index.traceSupplierLotImpactAction
+    - key: audit-plant-fn
+      handler: index.auditPlantDeviationsAction
+    - key: record-esign-fn
+      handler: index.recordQaEsignAttestationAction
+
+resources:
+  - key: batchshield-ui
+    path: static/dist
+
+permissions:
+  scopes:
+    - read:jira-work
+    - read:jira-user
+    - write:jira-work
+    - read:confluence-content.all
+    - storage:app
+    - read:graph:issue:jira
+    - read:graph:issue-comment:jira
+    - read:graph:issue-remote-link:jira
+    - read:graph:project:jira
+    - read:graph:page:confluence
+    - read:graph:team:atlassian
+    - read:graph:user:atlassian
